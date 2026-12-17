@@ -27,7 +27,7 @@ cmd_push() {
 }
 
 cmd_monitor() {
-  exec picocom -b "$BAUD" --echo --imap lfcrlf "$PORT"
+  exec picocom -b "$BAUD" --echo --imap lfcrlf --omap crlf "$PORT"
 }
 
 cmd_run() {
