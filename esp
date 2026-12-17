@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PORT="${ESP_PORT:-/dev/ttyUSB0}"
+BAUD="${ESP_BAUD:-115200}"
+
+usage() {
+  cat <<'EOF'
+Usage: esp <command> [port]
+
+Commands:
+  build             Build firmware with PlatformIO (pio run)
+  push              Build and upload firmware (pio run -t upload)
+  monitor           Open serial monitor with picocom
+  run               Build, push, and open serial monitor
+
+Optional [port] overrides ESP_PORT (default: /dev/ttyUSB0).
+EOF
+}
+
+cmd_build() {
+  pio run
+}
+
+cmd_push() {
+  pio run -t upload --upload-port "$PORT"
+}
+
+cmd_monitor() {
+  exec picocom -b "$BAUD" --echo --imap lfcrlf "$PORT"
+}
+
+cmd_run() {
+  cmd_push
+  cmd_monitor
+}
+
+cmd="${1:-}"
+if [[ $# -ge 2 && -n "${2:-}" ]]; then
+  PORT="$2"
+fi
+
+case "$cmd" in
+  build)
+    cmd_build
+    ;;
+  push)
+    cmd_push
+    ;;
+  monitor)
+    cmd_monitor
+    ;;
+  run)
+    cmd_run
+    ;;
+  -h|--help|"")
+    usage
+    exit 0
+    ;;
+  *)
+    echo "Unknown command: $cmd" >&2
+    usage >&2
+    exit 1
+    ;;
+esac
