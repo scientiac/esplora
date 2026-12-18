@@ -1,112 +1,140 @@
 #include <Arduino.h>
 #include <Preferences.h>
-#include <painlessMesh.h>
+#include <WiFi.h>
 
-// --- Mesh & Node Configuration ---
-#define MESH_PREFIX "sixsense"
-#define MESH_PASSWORD "12345678"
-#define MESH_PORT 5555
-#define DEFAULT_NODE_NAME "ESP_Node"
-// ---------------------------------
+#include "EspNowTransport.h"
+#include "GatewayPortal.h"
+#include "HardwareDriver.h"
+#include "LoRaBridge.h"
+#include "MeshNodeEngine.h"
+#include "RadioLibLoRaTransport.h"
 
-Scheduler scheduler;
-painlessMesh mesh;
-Preferences prefs;
+#ifndef MESH_NODE_CONFIG
+#define MESH_NODE_CONFIG configs/gw_cluster1.h
+#endif
+#define MESH_STR_IMPL(x) #x
+#define MESH_STR(x) MESH_STR_IMPL(x)
+#include MESH_STR(MESH_NODE_CONFIG)
 
-String username = DEFAULT_NODE_NAME;
-String inputLine = "";
+namespace {
 
-void saveUsername(const String& name) {
-  username = name;
-  prefs.begin("meshchat", false);
-  prefs.putString("username", username);
-  prefs.end();
-}
+constexpr char kNvsNamespace[] = "meshcore";
+constexpr char kNvsClockKey[] = "lclock";
+constexpr uint64_t kClockCheckpointStep = 100;
 
-void loadUsername() {
-  prefs.begin("meshchat", true);
-  username = prefs.getString("username", DEFAULT_NODE_NAME);
-  prefs.end();
-  username.trim();
-  if (username.length() == 0) {
-    username = DEFAULT_NODE_NAME;
+meshcore::NodeConfig g_cfg;
+meshcore::Esp32GpioBackend g_gpio;
+meshcore::EspNowTransport g_espNow;
+meshcore::MeshNodeEngine g_engine;
+meshcore::GatewayPortal g_portal;
+meshcore::RadioLibLoRaTransport g_loraRadio;
+meshcore::LoRaBridge g_loraBridge;
+Preferences g_prefs;
+
+uint64_t g_nextClockSave = kClockCheckpointStep;
+bool g_bootOk = false;
+
+void persistClockFloor(uint64_t floorVal) {
+  if (g_prefs.begin(kNvsNamespace, false)) {
+    g_prefs.putULong64(kNvsClockKey, floorVal);
+    g_prefs.end();
   }
 }
 
-void onMessageReceived(uint32_t senderId, String& msg) {
-  int sep = msg.indexOf(": ");
-  if (sep > 0) {
-    String senderName = msg.substring(0, sep);
-    String body = msg.substring(sep + 2);
-    Serial.printf("[%s (%lu)]: %s\n",
-                  senderName.c_str(),
-                  static_cast<unsigned long>(senderId),
-                  body.c_str());
-  } else {
-    Serial.printf("[Node %lu]: %s\n",
-                  static_cast<unsigned long>(senderId),
-                  msg.c_str());
+uint64_t loadAndAdvanceClockFloor() {
+  uint64_t stored = 0;
+  if (g_prefs.begin(kNvsNamespace, true)) {
+    stored = g_prefs.getULong64(kNvsClockKey, 0);
+    g_prefs.end();
   }
+  const uint64_t nextFloor = stored + kClockCheckpointStep;
+  persistClockFloor(nextFloor);
+  g_nextClockSave = nextFloor;
+  return stored;
 }
 
-void onNewNode(uint32_t nodeId) {
-  Serial.printf("[Mesh] Node %lu joined\n", static_cast<unsigned long>(nodeId));
+void printBootBanner(const meshcore::NodeConfig& cfg, uint64_t initialClock) {
+  Serial.println();
+  Serial.println(F("=== MeshClusterCore Node Boot ==="));
+  Serial.printf("Config:  %s\n", MESH_STR(MESH_NODE_CONFIG));
+  Serial.printf("Node ID: %s | Cluster: %s | Role: %s\n",
+                cfg.node_id ? cfg.node_id : "(null)",
+                cfg.cluster_id ? cfg.cluster_id : "(null)",
+                cfg.role == meshcore::NodeRole::Gateway ? "Gateway" : "Edge");
+  Serial.printf("Wi-Fi Ch: %u | eFuse MAC: %s\n",
+                cfg.wifi_channel, WiFi.macAddress().c_str());
+  Serial.printf("Lamport Clock Floor: %llu\n", static_cast<unsigned long long>(initialClock));
 }
 
-void handleLine(String line) {
-  line.trim();
-  if (line.length() == 0) return;
-
-  if (line.startsWith("/nick ")) {
-    String nextName = line.substring(6);
-    nextName.trim();
-    if (nextName.length() == 0 || nextName.length() > 24) {
-      Serial.println("[System] Name must be 1-24 chars. Use: /nick <name>");
-      return;
-    }
-    saveUsername(nextName);
-    Serial.printf("[System] Name set to '%s'\n", username.c_str());
-    return;
-  }
-
-  if (line == "/nick") {
-    Serial.printf("[System] Current name: %s (use '/nick <name>' to change)\n",
-                  username.c_str());
-    return;
-  }
-
-  mesh.sendBroadcast(username + ": " + line);
-  Serial.printf("[%s -> Mesh]: %s\n", username.c_str(), line.c_str());
-}
+}  // namespace
 
 void setup() {
   Serial.begin(115200);
-  delay(500);
+  delay(200);
 
-  loadUsername();
+  g_cfg = nodecfg::buildNodeConfig();
+  const uint64_t initialClock = loadAndAdvanceClockFloor();
+  printBootBanner(g_cfg, initialClock);
 
-  mesh.setDebugMsgTypes(ERROR | STARTUP);
-  mesh.init(MESH_PREFIX, MESH_PASSWORD, &scheduler, MESH_PORT);
-  mesh.onReceive(&onMessageReceived);
-  mesh.onNewConnection(&onNewNode);
+  if (!g_engine.begin(g_cfg, g_gpio, g_espNow, millis(), initialClock)) {
+    const auto& val = g_engine.hardware().validation();
+    Serial.printf("[FAULT] Engine init failed! config_err=%u pin=%d key=%s\n",
+                  static_cast<unsigned>(val.error),
+                  static_cast<int>(val.offending_pin),
+                  val.offending_key ? val.offending_key : "-");
+    if (g_cfg.status_led_pin >= 0) {
+      pinMode(static_cast<uint8_t>(g_cfg.status_led_pin), OUTPUT);
+    }
+    g_bootOk = false;
+    return;
+  }
 
-  Serial.printf("Node %lu ready as '%s'. Type message or '/nick <name>'.\n",
-                static_cast<unsigned long>(mesh.getNodeId()),
-                username.c_str());
+  if (g_cfg.role == meshcore::NodeRole::Gateway) {
+    if (!g_portal.begin(g_engine)) {
+      Serial.println(F("[WARN] GatewayPortal failed to start"));
+    } else {
+      Serial.printf("[AP] SSID=%s IP=192.168.4.1 mDNS=http://mesh.local\n",
+                    g_cfg.ap_ssid ? g_cfg.ap_ssid : "MeshCluster");
+    }
+
+    if (g_cfg.lora.enabled) {
+      g_loraBridge.begin(g_engine, g_loraRadio, millis());
+      Serial.printf("[LoRa] enabled=1 freq=%.1f MHz connected=%d\n",
+                    g_cfg.lora.freq_mhz,
+                    g_loraBridge.health(millis()).connected ? 1 : 0);
+    }
+  }
+
+  g_bootOk = true;
+  Serial.println(F("[READY] Node operational."));
 }
 
 void loop() {
-  mesh.update();
+  const uint32_t nowMs = millis();
 
-  while (Serial.available() > 0) {
-    char c = static_cast<char>(Serial.read());
-    if (c == '\r' || c == '\n') {
-      if (inputLine.length() > 0) {
-        handleLine(inputLine);
-        inputLine = "";
-      }
-    } else if (inputLine.length() < 200) {
-      inputLine += c;
+  if (!g_bootOk) {
+    // Non-blocking fast fault blink on status LED if configuration was invalid.
+    static uint32_t lastFaultBlink = 0;
+    static bool faultLed = false;
+    if (g_cfg.status_led_pin >= 0 && (nowMs - lastFaultBlink) >= 150UL) {
+      lastFaultBlink = nowMs;
+      faultLed = !faultLed;
+      digitalWrite(static_cast<uint8_t>(g_cfg.status_led_pin),
+                   (g_cfg.status_led_active_low ? !faultLed : faultLed) ? HIGH : LOW);
     }
+    return;
+  }
+
+  g_engine.loop(nowMs);
+
+  if (g_cfg.role == meshcore::NodeRole::Gateway) {
+    g_loraBridge.loop(nowMs);
+    g_portal.loop(g_loraBridge.health(nowMs), nowMs);
+  }
+
+  const uint64_t curClock = g_engine.state().clock().current();
+  if (curClock >= g_nextClockSave) {
+    g_nextClockSave = curClock + kClockCheckpointStep;
+    persistClockFloor(g_nextClockSave);
   }
 }
