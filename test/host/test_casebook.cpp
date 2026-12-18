@@ -12,17 +12,93 @@
 #include "MeshNodeEngine.h"
 
 namespace cfg_gw1 {
-#include "configs/gw_cluster1.h"
+inline meshcore::NodeConfig buildNodeConfig() {
+  static const meshcore::SensorSpec kSensors[] = {
+      {"supply_v", meshcore::SensorKind::AnalogPercent, 34, false, 1.0f, 2000, 1.0f, 0.0f},
+  };
+  static const meshcore::ControlSpec kControls[] = {
+      {"gw_beacon", meshcore::ControlMode::Binary, 25, false, 0.0f, 0.0f, 0, 5000, 0, 255, 3600000UL},
+  };
+  meshcore::NodeConfig cfg;
+  cfg.node_id = "gw_c1";
+  cfg.cluster_id = "c1";
+  cfg.role = meshcore::NodeRole::Gateway;
+  cfg.wifi_channel = 6;
+  cfg.ap_ssid = "MeshCluster";
+  cfg.ap_password = "";
+  cfg.status_led_pin = 2;
+  cfg.sensors = kSensors;
+  cfg.sensor_count = 1;
+  cfg.controls = kControls;
+  cfg.control_count = 1;
+  cfg.lora.enabled = true;
+  cfg.lora.chip = meshcore::LoRaRadioChip::SX1278;
+  return cfg;
 }
+}  // namespace cfg_gw1
+
 namespace cfg_e1 {
-#include "configs/edge_cluster1_a.h"
+inline meshcore::NodeConfig buildNodeConfig() {
+  static const meshcore::SensorSpec kSensors[] = {
+      {"temp_raw", meshcore::SensorKind::AnalogRaw, 34, false, 15.0f, 1000, 1.0f, 0.0f},
+      {"door", meshcore::SensorKind::DigitalInput, 32, true, 0.5f, 500, 1.0f, 0.0f},
+  };
+  static const meshcore::ControlSpec kControls[] = {
+      {"pump", meshcore::ControlMode::Binary, 25, false, 0.0f, 0.0f, 0, 5000, 0, 255, 3600000UL},
+      {"fan", meshcore::ControlMode::Range, 26, false, 0.0f, 0.0f, 0, 5000, 0, 255, 3600000UL},
+  };
+  meshcore::NodeConfig cfg;
+  cfg.node_id = "edge_c1_a";
+  cfg.cluster_id = "c1";
+  cfg.role = meshcore::NodeRole::Edge;
+  cfg.wifi_channel = 6;
+  cfg.status_led_pin = 2;
+  cfg.sensors = kSensors;
+  cfg.sensor_count = 2;
+  cfg.controls = kControls;
+  cfg.control_count = 2;
+  return cfg;
 }
+}  // namespace cfg_e1
+
 namespace cfg_gw2 {
-#include "configs/gw_cluster2.h"
+inline meshcore::NodeConfig buildNodeConfig() {
+  meshcore::NodeConfig cfg;
+  cfg.node_id = "gw_c2";
+  cfg.cluster_id = "c2";
+  cfg.role = meshcore::NodeRole::Gateway;
+  cfg.wifi_channel = 6;
+  cfg.ap_ssid = "MeshCluster";
+  cfg.ap_password = "";
+  cfg.status_led_pin = 2;
+  cfg.lora.enabled = true;
+  cfg.lora.chip = meshcore::LoRaRadioChip::SX1278;
+  return cfg;
 }
+}  // namespace cfg_gw2
+
 namespace cfg_e2 {
-#include "configs/edge_cluster2_a.h"
+inline meshcore::NodeConfig buildNodeConfig() {
+  static const meshcore::SensorSpec kSensors[] = {
+      {"soil_pct", meshcore::SensorKind::AnalogPercent, 35, false, 1.5f, 1500, 1.0f, 0.0f},
+  };
+  static const meshcore::ControlSpec kControls[] = {
+      {"valve", meshcore::ControlMode::Binary, 27, false, 0.0f, 0.0f, 0, 5000, 0, 255, 3600000UL},
+      {"grow_dim", meshcore::ControlMode::Range, 33, false, 0.0f, 0.0f, 0, 5000, 0, 255, 3600000UL},
+  };
+  meshcore::NodeConfig cfg;
+  cfg.node_id = "edge_c2_a";
+  cfg.cluster_id = "c2";
+  cfg.role = meshcore::NodeRole::Edge;
+  cfg.wifi_channel = 6;
+  cfg.status_led_pin = 2;
+  cfg.sensors = kSensors;
+  cfg.sensor_count = 1;
+  cfg.controls = kControls;
+  cfg.control_count = 2;
+  return cfg;
 }
+}  // namespace cfg_e2
 
 using namespace meshcore;
 
@@ -164,10 +240,10 @@ int g_testsRun = 0;
 
 // C-11 & C-13: Shipped per-node configs pass validation; Dashboard HTML works over relative URLs without CDNs.
 void test_c11_c13_shipped_configs_and_dashboard() {
-  const NodeConfig c1 = cfg_gw1::nodecfg::buildNodeConfig();
-  const NodeConfig c2 = cfg_e1::nodecfg::buildNodeConfig();
-  const NodeConfig c3 = cfg_gw2::nodecfg::buildNodeConfig();
-  const NodeConfig c4 = cfg_e2::nodecfg::buildNodeConfig();
+  const NodeConfig c1 = cfg_gw1::buildNodeConfig();
+  const NodeConfig c2 = cfg_e1::buildNodeConfig();
+  const NodeConfig c3 = cfg_gw2::buildNodeConfig();
+  const NodeConfig c4 = cfg_e2::buildNodeConfig();
 
   assert(ConfigValidator::validate(c1).valid);
   assert(ConfigValidator::validate(c2).valid);

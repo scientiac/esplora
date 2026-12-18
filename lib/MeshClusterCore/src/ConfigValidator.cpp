@@ -76,10 +76,24 @@ ConfigValidationResult ConfigValidator::validate(const NodeConfig& cfg) {
     return res;
   }
 
-  int8_t usedPins[40];
+  enum PinTag : uint8_t {
+    PinExclusive = 0,
+    PinDht11 = 1,
+    PinDht22 = 2,
+    PinI2cSda = 3,
+    PinI2cScl = 4,
+  };
+
+  struct PinClaim {
+    int8_t pin = -1;
+    PinTag tag = PinExclusive;
+  };
+
+  PinClaim usedPins[40];
   size_t usedPinCount = 0;
 
-  auto claimPin = [&](int8_t pin, bool requireOutput, const char* key) -> bool {
+  auto claimPin = [&](int8_t pin, bool requireOutput, const char* key,
+                      PinTag tag = PinExclusive) -> bool {
     if (requireOutput) {
       if (!isValidOutputPin(pin)) {
         res.error = (pin >= 34 && pin <= 39) ? ConfigError::InputOnlyPinForOutput
@@ -97,7 +111,10 @@ ConfigValidationResult ConfigValidator::validate(const NodeConfig& cfg) {
       }
     }
     for (size_t i = 0; i < usedPinCount; ++i) {
-      if (usedPins[i] == pin) {
+      if (usedPins[i].pin == pin) {
+        if (tag != PinExclusive && usedPins[i].tag == tag) {
+          return true;  // Shared bus (same DHT data pin or same I2C SDA/SCL)
+        }
         res.error = ConfigError::DuplicatePin;
         res.offending_pin = pin;
         res.offending_key = key;
@@ -105,7 +122,7 @@ ConfigValidationResult ConfigValidator::validate(const NodeConfig& cfg) {
       }
     }
     if (usedPinCount < sizeof(usedPins) / sizeof(usedPins[0])) {
-      usedPins[usedPinCount++] = pin;
+      usedPins[usedPinCount++] = PinClaim{pin, tag};
     }
     return true;
   };
@@ -136,10 +153,41 @@ ConfigValidationResult ConfigValidator::validate(const NodeConfig& cfg) {
       res.offending_key = s.key;
       return res;
     }
-    if (s.kind != SensorKind::Simulated) {
-      if (!claimPin(s.pin, false, s.key)) {
-        return res;
-      }
+    switch (s.kind) {
+      case SensorKind::Simulated:
+        break;
+      case SensorKind::DHT11_Temp:
+      case SensorKind::DHT11_Hum:
+        if (!claimPin(s.pin, true, s.key, PinDht11)) return res;
+        break;
+      case SensorKind::DHT22_Temp:
+      case SensorKind::DHT22_Hum:
+        if (!claimPin(s.pin, true, s.key, PinDht22)) return res;
+        break;
+      case SensorKind::BMP280_Temp:
+      case SensorKind::BMP280_Press:
+      case SensorKind::BME280_Hum:
+        if (s.param != 0 && s.param != 0x76 && s.param != 0x77) {
+          res.error = ConfigError::InvalidValueRange;
+          res.offending_key = s.key;
+          return res;
+        }
+        if (s.pin == s.pin2) {
+          res.error = ConfigError::DuplicatePin;
+          res.offending_pin = s.pin2;
+          res.offending_key = s.key;
+          return res;
+        }
+        if (!claimPin(s.pin, true, s.key, PinI2cSda)) return res;
+        if (!claimPin(s.pin2, true, s.key, PinI2cScl)) return res;
+        break;
+      case SensorKind::Ultrasonic_Cm:
+        if (!claimPin(s.pin, true, s.key, PinExclusive)) return res;
+        if (!claimPin(s.pin2, false, s.key, PinExclusive)) return res;
+        break;
+      default:
+        if (!claimPin(s.pin, false, s.key, PinExclusive)) return res;
+        break;
     }
   }
 

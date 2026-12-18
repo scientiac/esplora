@@ -11,6 +11,14 @@ enum class SensorKind : uint8_t {
   AnalogRaw = 1,
   AnalogPercent = 2,
   Simulated = 3,
+  DHT11_Temp = 4,
+  DHT11_Hum = 5,
+  DHT22_Temp = 6,
+  DHT22_Hum = 7,
+  BMP280_Temp = 8,
+  BMP280_Press = 9,
+  BME280_Hum = 10,
+  Ultrasonic_Cm = 11,
 };
 
 enum class LoRaRadioChip : uint8_t {
@@ -29,6 +37,9 @@ struct SensorSpec {
   uint32_t poll_ms = 1000;
   float scale = 1.0f;
   float offset = 0.0f;
+  int8_t pin2 = -1;          // Secondary pin (I2C SCL or Ultrasonic Echo)
+  uint8_t param = 0;         // Sensor parameter (e.g. I2C address 0x76/0x77)
+  const char* unit = nullptr;
 };
 
 struct ControlSpec {

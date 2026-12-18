@@ -9,12 +9,15 @@
 #include "MeshNodeEngine.h"
 #include "RadioLibLoRaTransport.h"
 
-#ifndef MESH_NODE_CONFIG
-#define MESH_NODE_CONFIG configs/gw_cluster1.h
-#endif
+#if defined(MESH_NODE_CONFIG)
 #define MESH_STR_IMPL(x) #x
 #define MESH_STR(x) MESH_STR_IMPL(x)
 #include MESH_STR(MESH_NODE_CONFIG)
+#define MESH_CONFIG_LABEL MESH_STR(MESH_NODE_CONFIG)
+#else
+#include "configs/node_config.h"
+#define MESH_CONFIG_LABEL "configs/node_config.h"
+#endif
 
 namespace {
 
@@ -56,7 +59,7 @@ uint64_t loadAndAdvanceClockFloor() {
 void printBootBanner(const meshcore::NodeConfig& cfg, uint64_t initialClock) {
   Serial.println();
   Serial.println(F("=== MeshClusterCore Node Boot ==="));
-  Serial.printf("Config:  %s\n", MESH_STR(MESH_NODE_CONFIG));
+  Serial.printf("Config:  %s\n", MESH_CONFIG_LABEL);
   Serial.printf("Node ID: %s | Cluster: %s | Role: %s\n",
                 cfg.node_id ? cfg.node_id : "(null)",
                 cfg.cluster_id ? cfg.cluster_id : "(null)",
@@ -113,7 +116,6 @@ void loop() {
   const uint32_t nowMs = millis();
 
   if (!g_bootOk) {
-    // Non-blocking fast fault blink on status LED if configuration was invalid.
     static uint32_t lastFaultBlink = 0;
     static bool faultLed = false;
     if (g_cfg.status_led_pin >= 0 && (nowMs - lastFaultBlink) >= 150UL) {

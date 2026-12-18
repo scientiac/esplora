@@ -1,8 +1,3 @@
 # Fleet Registry — Multi-Cluster ESP32 & LoRa Node Mapping
-# Keep this manifest synchronized with physical hardware labels, eFuse MACs, and per-node config files.
-# Boot any node and check the serial log (115200 baud) to read its eFuse MAC address.
+# Updated when nodes are configured & flashed through MeshCluster Studio (`./esp ui`).
 node_id,cluster_id,role,efuse_mac,config_file,pio_env,notes
-gw_c1,c1,Gateway,UNASSIGNED,include/configs/gw_cluster1.h,gw_cluster1,Cluster 1 head + AP + SX1278 LoRa
-edge_c1_a,c1,Edge,UNASSIGNED,include/configs/edge_cluster1_a.h,edge_cluster1_a,Cluster 1 sensors (temp_raw/door) & actuators (pump/fan)
-gw_c2,c2,Gateway,UNASSIGNED,include/configs/gw_cluster2.h,gw_cluster2,Cluster 2 head + AP + SX1278 LoRa
-edge_c2_a,c2,Edge,UNASSIGNED,include/configs/edge_cluster2_a.h,edge_cluster2_a,Cluster 2 sensors (soil_pct) & actuators (valve/grow_dim)

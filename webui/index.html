@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MeshCluster — ESP32 Builder</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.8 7.2 6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9"/></svg>
+        </div>
+        <div>
+          <h1>MeshCluster</h1>
+          <span>Step-by-step ESP32 Setup &amp; Flasher</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="badge hidden" id="loaded-badge">Saved config</span>
+        <span class="badge" id="top-port-badge">
+          <span class="dot" id="mon-dot"></span>
+          <span id="top-port-text">No USB selected</span>
+        </span>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-jump-monitor">
+          <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>
+          Monitor
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- SYMMETRIC 4-STEP NAVIGATION -->
+    <nav class="stepper" id="stepper" aria-label="Setup steps">
+      <button type="button" class="step-pill active" data-step="1">
+        <span class="step-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M3 12h3M18 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="3"/></svg></span>
+        <span>
+          <span class="step-num">Step 1</span>
+          <span class="step-lbl">Start &amp; Role</span>
+        </span>
+      </button>
+      <button type="button" class="step-pill" data-step="2">
+        <span class="step-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg></span>
+        <span>
+          <span class="step-num">Step 2</span>
+          <span class="step-lbl">Name &amp; Wi-Fi</span>
+        </span>
+      </button>
+      <button type="button" class="step-pill" data-step="3">
+        <span class="step-ic"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg></span>
+        <span>
+          <span class="step-num">Step 3</span>
+          <span class="step-lbl">Parts &amp; Pins</span>
+        </span>
+      </button>
+      <button type="button" class="step-pill" data-step="4">
+        <span class="step-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
+        <span>
+          <span class="step-num">Step 4</span>
+          <span class="step-lbl">Flash &amp; Test</span>
+        </span>
+      </button>
+    </nav>
+
+    <!-- STEP 1: 3 STARTERS & ROLE -->
+    <section class="card" id="step-1">
+      <div class="card-head">
+        <h2>Step 1 · Pick a starter or board role</h2>
+        <p>Start with a template or choose how this ESP32 fits into your setup.</p>
+      </div>
+
+      <div class="field">
+        <label class="sec-label">Quick Starters</label>
+        <div class="preset-grid">
+          <button type="button" class="preset-btn" data-preset="led_switch">
+            <span class="preset-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg></span>
+            <strong>Onboard LED Switch</strong>
+            <span>Control the built-in blue LED (GPIO 2) from your phone</span>
+          </button>
+          <button type="button" class="preset-btn" data-preset="edge_sensor">
+            <span class="preset-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg></span>
+            <strong>Wireless Sensor Node</strong>
+            <span>Reads DHT11 temp &amp; humidity and sends to your Hub</span>
+          </button>
+          <button type="button" class="preset-btn" data-preset="edge_switch">
+            <span class="preset-ic"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="16" cy="12" r="3"/></svg></span>
+            <strong>Wireless Relay / Switch</strong>
+            <span>Turns a relay, light, or fan on/off from your Hub</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="sec-label">Board Role</label>
+        <div class="role-grid" id="role-cards">
+          <button type="button" class="choice-card active" data-role="gateway">
+            <div class="choice-top">
+              <span class="choice-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg></span>
+              <span class="choice-title">Main Hub (Gateway)</span>
+            </div>
+            <div class="choice-desc">Creates the Wi-Fi network and serves <code>mesh.local</code> &amp; <code>192.168.4.1</code>.</div>
+          </button>
+          <button type="button" class="choice-card" data-role="edge">
+            <div class="choice-top">
+              <span class="choice-ic"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></span>
+              <span class="choice-title">Wireless Node (Edge)</span>
+            </div>
+            <div class="choice-desc">Connects wirelessly to your Main Hub for sensors or relays in another spot.</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="step-footer">
+        <span class="help">You can adjust any detail in the next steps.</span>
+        <button type="button" class="btn" id="btn-next-1">
+          Next: Name &amp; Wi-Fi
+          <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- STEP 2: NAME & WI-FI -->
+    <section class="card hidden" id="step-2">
+      <div class="card-head">
+        <h2>Step 2 · Name &amp; Wi-Fi</h2>
+        <p>Boards sharing the same Group Name automatically connect to each other.</p>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="cfg-node-id">Board Name</label>
+          <input type="text" id="cfg-node-id" maxlength="15" placeholder="e.g. gateway or room1">
+          <div class="help">Unique short name (no spaces, max 15 chars).</div>
+        </div>
+        <div class="field">
+          <label for="cfg-cluster-id">Group Name (Cluster)</label>
+          <input type="text" id="cfg-cluster-id" maxlength="15" placeholder="e.g. home">
+          <div class="help">Use the exact same Group Name on all linked boards.</div>
+        </div>
+      </div>
+
+      <div class="sub-box" id="gateway-wifi-box">
+        <div class="form-grid">
+          <div class="field">
+            <label for="cfg-ap-ssid">Hub Wi-Fi Name (SSID)</label>
+            <input type="text" id="cfg-ap-ssid" maxlength="31" placeholder="e.g. MeshCluster">
+          </div>
+          <div class="field">
+            <label for="cfg-ap-pass">Hub Wi-Fi Password (Optional)</label>
+            <input type="password" id="cfg-ap-pass" maxlength="63" placeholder="Blank for open Wi-Fi, or 8+ chars">
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="sec-label">Built-in Blue LED (GPIO 2)</label>
+        <div class="seg-group" id="led-mode-group">
+          <button type="button" class="seg-btn" data-led-mode="control">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
+            Use as Switch
+          </button>
+          <button type="button" class="seg-btn" data-led-mode="status">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            Status Blink
+          </button>
+          <button type="button" class="seg-btn" data-led-mode="off">
+            <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m4.9 4.9 14.2 14.2"/></svg>
+            Off / Free
+          </button>
+        </div>
+        <div class="help" id="led-mode-help"></div>
+      </div>
+
+      <details id="adv-wireless">
+        <summary>Advanced wireless &amp; LoRa radio (optional)</summary>
+        <div class="adv-body">
+          <div class="form-grid">
+            <div class="field">
+              <label for="cfg-wifi-ch">Wi-Fi Channel (1–13)</label>
+              <select id="cfg-wifi-ch"></select>
+            </div>
+            <div class="field">
+              <label for="cfg-status-led">Status LED Pin</label>
+              <select id="cfg-status-led"></select>
+            </div>
+          </div>
+
+          <div class="sub-box" id="gateway-lora-box">
+            <div class="row">
+              <div>
+                <strong style="font-size:0.84rem">LoRa Long-Range Radio</strong>
+                <div class="help">Enable only if an SX1278 / SX1276 / SX1262 module is wired to this Hub.</div>
+              </div>
+              <button type="button" role="switch" aria-checked="false" class="sw" id="sw-lora" aria-label="Enable LoRa radio"></button>
+            </div>
+            <div class="form-grid hidden" id="lora-fields">
+              <div class="field">
+                <label for="lora-chip">LoRa Chip</label>
+                <select id="lora-chip">
+                  <option value="sx1278">SX1278 (433 MHz)</option>
+                  <option value="sx1276">SX1276 (868 / 915 MHz)</option>
+                  <option value="sx1262">SX1262</option>
+                </select>
+              </div>
+              <div class="field"><label for="lora-freq">Frequency (MHz)</label><input type="number" id="lora-freq" step="0.1" value="433.0"></div>
+              <div class="field"><label for="lora-sf">Spreading Factor</label><input type="number" id="lora-sf" min="6" max="12" value="9"></div>
+              <div class="field"><label for="lora-txp">TX Power (dBm)</label><input type="number" id="lora-txp" min="2" max="20" value="17"></div>
+              <div class="field"><label for="lora-sck">SCK Pin</label><select id="lora-sck"></select></div>
+              <div class="field"><label for="lora-miso">MISO Pin</label><select id="lora-miso"></select></div>
+              <div class="field"><label for="lora-mosi">MOSI Pin</label><select id="lora-mosi"></select></div>
+              <div class="field"><label for="lora-ss">NSS / CS Pin</label><select id="lora-ss"></select></div>
+              <div class="field"><label for="lora-dio0">DIO0 / DIO1 Pin</label><select id="lora-dio0"></select></div>
+              <div class="field"><label for="lora-rst">RST Pin</label><select id="lora-rst"></select></div>
+              <div class="field"><label for="lora-busy">BUSY Pin (SX1262)</label><select id="lora-busy"></select></div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <div class="alert bad hidden" id="step2-err"></div>
+
+      <div class="step-footer">
+        <button type="button" class="btn btn-secondary" id="btn-back-2">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M19 12H5M11 19l-7-7 7-7"/></svg>
+          Back
+        </button>
+        <button type="button" class="btn" id="btn-next-2">
+          Next: Parts &amp; Pins
+          <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- STEP 3: PARTS & PINS (SWITCHES & SENSORS) -->
+    <section class="card hidden" id="step-3">
+      <div class="card-head">
+        <h2>Step 3 · Parts &amp; Pins</h2>
+        <p>Add switches, dimmers, or sensors wired to this board.</p>
+      </div>
+
+      <div class="sub-box">
+        <div class="row">
+          <div class="row-start">
+            <svg class="ic muted-ic" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="16" cy="12" r="3"/></svg>
+            <strong style="font-size:0.88rem">Switches &amp; Sliders</strong>
+          </div>
+          <div class="row-start">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-add-binary">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              Switch
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-add-range">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              Slider (0–100%)
+            </button>
+          </div>
+        </div>
+        <div id="controls-list" class="field" style="gap:10px"></div>
+      </div>
+
+      <div class="sub-box">
+        <div class="row">
+          <div class="row-start">
+            <svg class="ic muted-ic" viewBox="0 0 24 24"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
+            <strong style="font-size:0.88rem">Sensors</strong>
+          </div>
+        </div>
+        <div class="row-start">
+          <select id="sensor-picker" style="flex:1;min-width:220px">
+            <option value="dht11">DHT11 — Temperature &amp; Humidity</option>
+            <option value="dht22">DHT22 — Temperature &amp; Humidity (Accurate)</option>
+            <option value="bmp280">BMP280 — Temp &amp; Air Pressure (I2C)</option>
+            <option value="bme280">BME280 — Temp, Humidity &amp; Pressure (I2C)</option>
+            <option value="ultrasonic">HC-SR04 — Distance Sensor (cm)</option>
+            <option value="digital">Button / Door / Motion Sensor</option>
+            <option value="analog_pct">Soil / Light / Knob (0–100%)</option>
+            <option value="analog_raw">Raw Analog Pin (0–4095)</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-add-sensor">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            Add Sensor
+          </button>
+        </div>
+        <div id="sensors-list" class="field" style="gap:10px"></div>
+      </div>
+
+      <div class="alert bad hidden" id="step3-err"></div>
+
+      <div class="step-footer">
+        <button type="button" class="btn btn-secondary" id="btn-back-3">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M19 12H5M11 19l-7-7 7-7"/></svg>
+          Back
+        </button>
+        <button type="button" class="btn" id="btn-next-3">
+          Next: Flash &amp; Test
+          <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- STEP 4: FLASH & SERIAL MONITOR -->
+    <section class="card hidden" id="step-4">
+      <div class="card-head">
+        <h2>Step 4 · Flash &amp; Test</h2>
+        <p>Review your setup, pick your ESP32 USB port, and upload.</p>
+      </div>
+
+      <div class="summary-grid" id="review-summary"></div>
+
+      <div class="sub-box">
+        <label for="usb-port" class="sec-label">USB Serial Port</label>
+        <div class="row-start">
+          <select id="usb-port" style="flex:1;min-width:210px"></select>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-ports">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+            Refresh
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-detect-webserial">
+            <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            Find USB
+          </button>
+        </div>
+      </div>
+
+      <div class="alert bad hidden" id="step4-err"></div>
+      <div class="alert ok hidden" id="flash-ok-banner"></div>
+
+      <div class="row">
+        <span class="help mono" id="pio-cmd-preview"></span>
+        <div class="row-start">
+          <button type="button" class="btn btn-secondary" id="btn-pio-build">
+            <svg class="ic" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            Verify Build
+          </button>
+          <button type="button" class="btn btn-upload" id="btn-pio-flash">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Save &amp; Upload
+          </button>
+        </div>
+      </div>
+
+      <div class="terminal mono hidden" id="flash-log"></div>
+
+      <details id="monitor-details">
+        <summary>Live Serial Monitor (115200 baud)</summary>
+        <div class="adv-body" id="monitor-card">
+          <div class="row">
+            <div class="help">Automatically disconnects before upload and reconnects afterward.</div>
+            <div class="row-start">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-mon-clear">Clear</button>
+              <button type="button" class="btn btn-sm" id="btn-mon-connect">
+                <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>
+                Connect Monitor
+              </button>
+            </div>
+          </div>
+          <div class="alert ok hidden" id="ap-ready-alert"></div>
+          <div class="row-start" style="font-size:0.75rem;color:var(--muted)">
+            <label class="row-start" style="cursor:pointer"><input type="checkbox" id="chk-autoscroll" checked> Auto-scroll</label>
+            <label class="row-start" style="cursor:pointer"><input type="checkbox" id="chk-timestamps"> Timestamps</label>
+          </div>
+          <div class="terminal tall mono" id="serial-terminal"></div>
+          <form class="row-start" id="serial-send-form">
+            <input type="text" id="serial-send-input" class="mono" style="flex:1" placeholder="Send text to ESP32 (optional)">
+            <button type="submit" class="btn btn-secondary btn-sm">Send</button>
+          </form>
+        </div>
+      </details>
+
+      <div class="step-footer">
+        <button type="button" class="btn btn-secondary" id="btn-back-4">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M19 12H5M11 19l-7-7 7-7"/></svg>
+          Back
+        </button>
+        <button type="button" class="btn btn-secondary" id="btn-start-over">Start New Board</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

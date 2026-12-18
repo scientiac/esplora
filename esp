@@ -14,10 +14,10 @@ Commands:
   push              Build and upload firmware (pio run -e <env> -t upload)
   monitor           Open serial monitor with picocom
   run               Build, push, and open serial monitor
+  ui                Start local WebSerial Flasher & Configurator (http://127.0.0.1:8765)
 
 Arguments / Environment:
   [env]             PlatformIO environment (default: esp32doit-devkit-v1 or $ESP_ENV)
-                    Examples: gw_cluster1, edge_cluster1_a, gw_cluster2, edge_cluster2_a
   [port]            Serial port (default: /dev/ttyUSB0 or $ESP_PORT)
                     If the second arg starts with '/', it is treated as [port].
 EOF
@@ -38,6 +38,10 @@ cmd_monitor() {
 cmd_run() {
   cmd_push
   cmd_monitor
+}
+
+cmd_ui() {
+  exec python3 "$(dirname "$0")/webui/server.py"
 }
 
 cmd="${1:-}"
@@ -68,6 +72,9 @@ case "$cmd" in
     ;;
   run)
     cmd_run
+    ;;
+  ui)
+    cmd_ui
     ;;
   -h|--help|"")
     usage

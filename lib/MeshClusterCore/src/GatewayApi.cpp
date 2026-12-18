@@ -128,6 +128,17 @@ ApiResponseMeta GatewayApi::buildStateJson(const MeshNodeEngine& engine,
       sObj["key"] = sen.key;
       sObj["value"] = sen.value;
       sObj["clock"] = sen.stamp.clock;
+      if (n->is_local) {
+        const SensorSpec* spec = engine.hardware().findSensor(sen.key);
+        if (spec) {
+          const char* u = (spec->unit && spec->unit[0] != '\0')
+                              ? spec->unit
+                              : HardwareDriver::defaultUnitFor(spec->kind);
+          if (u && u[0] != '\0') {
+            sObj["unit"] = u;
+          }
+        }
+      }
     }
 
     JsonArray ctrlArr = nObj["controls"].to<JsonArray>();
@@ -144,6 +155,7 @@ ApiResponseMeta GatewayApi::buildStateJson(const MeshNodeEngine& engine,
         remMs = engine.timers().remainingMs(ctrl.key, nowMs);
       }
       cObj["remaining_ms"] = remMs;
+      cObj["max_duration_ms"] = ctrl.max_duration_ms;
       cObj["reported_clock"] = ctrl.reported_stamp.clock;
 
       const PendingCommand* pend = st.findPending(n->node_id, ctrl.key);
