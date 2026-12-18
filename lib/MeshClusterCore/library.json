@@ -1,0 +1,11 @@
+{
+  "name": "MeshClusterCore",
+  "version": "1.0.0",
+  "description": "Multi-cluster ESP32 & LoRa control and monitoring framework with Lamport ordering, delta sync, offline hold-and-apply, and hardware safety.",
+  "frameworks": ["arduino"],
+  "platforms": ["espressif32", "native"],
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src"
+  }
+}
